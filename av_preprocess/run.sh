@@ -1,6 +1,12 @@
-videofile=/export/data1/data/binhnguyen/workspaces/av_preprocess/example/raw_video/GdfeRPjPgNI.mp4
-reference=GdfeRPjPgNI
-data_dir=example/data
+videofile=GdfeRPjPgNI.mp4 # Path to the video file
+reference=GdfeRPjPgNI # Reference name of the video file, which is the folder name to save the output
+data_dir=example/data # Path to the the output folder
+
+# Brefore running the script, please download the pre-trained model from the link below
+# sfd_face.pth: https://huggingface.co/nguyenvulebinh/AV-HuBERT/resolve/main/sfd_face.pth
+# syncnet_v2.model: https://huggingface.co/nguyenvulebinh/AV-HuBERT/resolve/main/syncnet_v2.model
+# Put all the model files in the folder model-bin
+
 
 # Run the face detector
 # Output list of video segments which has face
