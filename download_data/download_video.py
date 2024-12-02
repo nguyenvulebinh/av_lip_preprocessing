@@ -1,7 +1,6 @@
 import os
 import csv
 import time
-
 import random
 import subprocess
 from yt_dlp import YoutubeDL
@@ -19,7 +18,6 @@ def get_countries():
     except Exception as e:
         print(f"LỖI: Không lấy được danh sách quốc gia - {e}")
         return []
-
 
 def switch_vpn():
     """Đổi server VPN dựa trên quốc gia ngẫu nhiên."""
@@ -47,7 +45,7 @@ def download_channel(channel_url, output_folder, info_csv):
             'key': 'FFmpegVideoConvertor',
             'preferedformat': 'mp4',
         }],
-        'retries': 3,  # Thử lại tối đa 3 lần nếu gặp lỗi
+        'retries': 5,  # Thử lại tối đa 3 lần nếu gặp lỗi
         'socket_timeout': 30,  # Tăng thời gian chờ kết nối
     }
 
@@ -72,7 +70,7 @@ def download_channel(channel_url, output_folder, info_csv):
         
 def download_video(d, info_csv):
     """Xử lý từng video tải xuống."""
-    global last_id, download_count
+    global last_id, download_count, video_limit
 
     if d['status'] == 'finished':
         video_id = d['info_dict'].get('id', 'N/A')
@@ -89,10 +87,14 @@ def download_video(d, info_csv):
             save_info(video_info, info_csv)
             print(f"INFO: Video saved - {video_info}")
 
+            # Dừng nếu đạt giới hạn video
+            if video_limit is not None and download_count >= video_limit:
+                print(f"INFO: Đã tải đủ {video_limit} video. Dừng chương trình.")
+                raise SystemExit()
+
             # Đổi VPN nếu đạt ngưỡng
-            if download_count >= vpn_threshold:
+            if download_count % vpn_threshold == 0:  # Không reset download_count về 0
                 switch_vpn()
-                download_count = 0  # Reset bộ đếm
         else:
             print(f"INFO: Duplicate file skipped - {d['filename']}")
 
@@ -106,19 +108,3 @@ def save_info(video_info, info_csv):
             video_info['url'], 
             video_info['duration']
         ])
-        
-# if __name__ == "__main__":
-#     last_id = None  # ID video đã tải gần nhất
-#     download_count = 0  # Số lượng video đã tải
-#     vpn_threshold = 1  # Số video tải trước khi đổi VPN
-
-#     VPN_LOCATIONS = get_countries() # Tải danh sách VPN
-#     if not VPN_LOCATIONS:
-#         exit(1)
-
-#     channel_url = "https://www.youtube.com/channel/UCQ7d2lO-qGUy6wwM4n3KHfw"  # URL kênh YouTube
-#     channel_id = channel_url.split("/")[-1]  # Lấy ID kênh từ URL
-#     output_folder = f"{channel_id}"  # Thư mục lưu video
-#     info_csv = f"{channel_id}/video_info.csv"  # Tên file CSV lưu thông tin
-
-#     download_channel(channel_url, output_folder=output_folder, info_csv=info_csv)
