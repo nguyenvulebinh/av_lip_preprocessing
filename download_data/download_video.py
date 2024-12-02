@@ -10,11 +10,16 @@ def get_countries():
     """Lấy danh sách các quốc gia từ NordVPN."""
     try:
         result = subprocess.run(["nordvpn", "countries"], stdout=subprocess.PIPE, text=True, check=True)
-        countries = result.stdout.strip().split("\n")
+        countries_raw = result.stdout.strip().split("\n")
+        countries = []
+        for line in countries_raw:
+            # Loại bỏ các dòng trống và xử lý chuỗi để tách từng quốc gia
+            countries.extend(line.split())
         return [country.strip() for country in countries if country.strip()]
     except Exception as e:
         print(f"LỖI: Không lấy được danh sách quốc gia - {e}")
         return []
+
 
 def switch_vpn():
     """Đổi server VPN dựa trên quốc gia ngẫu nhiên."""
@@ -102,18 +107,18 @@ def save_info(video_info, info_csv):
             video_info['duration']
         ])
         
-if __name__ == "__main__":
-    last_id = None  # ID video đã tải gần nhất
-    download_count = 0  # Số lượng video đã tải
-    vpn_threshold = 1  # Số video tải trước khi đổi VPN
+# if __name__ == "__main__":
+#     last_id = None  # ID video đã tải gần nhất
+#     download_count = 0  # Số lượng video đã tải
+#     vpn_threshold = 1  # Số video tải trước khi đổi VPN
 
-    VPN_LOCATIONS = get_countries() # Tải danh sách VPN
-    if not VPN_LOCATIONS:
-        exit(1)
+#     VPN_LOCATIONS = get_countries() # Tải danh sách VPN
+#     if not VPN_LOCATIONS:
+#         exit(1)
 
-    channel_url = "https://www.youtube.com/channel/UCQ7d2lO-qGUy6wwM4n3KHfw"  # URL kênh YouTube
-    channel_id = channel_url.split("/")[-1]  # Lấy ID kênh từ URL
-    output_folder = f"{channel_id}"  # Thư mục lưu video
-    info_csv = f"{channel_id}/video_info.csv"  # Tên file CSV lưu thông tin
+#     channel_url = "https://www.youtube.com/channel/UCQ7d2lO-qGUy6wwM4n3KHfw"  # URL kênh YouTube
+#     channel_id = channel_url.split("/")[-1]  # Lấy ID kênh từ URL
+#     output_folder = f"{channel_id}"  # Thư mục lưu video
+#     info_csv = f"{channel_id}/video_info.csv"  # Tên file CSV lưu thông tin
 
-    download_channel(channel_url, output_folder=output_folder, info_csv=info_csv)
+#     download_channel(channel_url, output_folder=output_folder, info_csv=info_csv)
