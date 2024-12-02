@@ -1,0 +1,8 @@
+torch
+torchvision
+numpy
+scipy
+scenedetect
+opencv-python==4.10.0.84
+python_speech_features
+pandas
