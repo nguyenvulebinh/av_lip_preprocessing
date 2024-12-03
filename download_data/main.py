@@ -6,6 +6,7 @@ def main():
     parser.add_argument("--channel_url", type=str, help="URL của kênh YouTube cần tải")
     parser.add_argument("--vpn_threshold", type=int, default=10, help="Số video tải trước khi đổi VPN")
     parser.add_argument("--video_limit", type=int, default=None, help="Số lượng video tối đa cần tải")
+    parser.add_argument("--switch_enable", action='store_true', default=False, help="Bật hoặc tắt tính năng đổi VPN")
     args = parser.parse_args()
 
     channel_url = args.channel_url
@@ -25,10 +26,7 @@ def main():
         return
 
     # Gọi hàm tải video
-    downloader.download_channel(channel_url, output_folder, info_csv)
+    downloader.download_channel(channel_url, output_folder, info_csv, enable_switch=args.switch_enable)
 
 if __name__ == "__main__":
     main()
-
-
-# python main.py --channel_url=https://www.youtube.com/@mono.hng.official --vpn_threshold=4 --video_limit=5

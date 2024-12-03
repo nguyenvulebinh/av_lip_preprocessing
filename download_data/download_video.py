@@ -19,28 +19,31 @@ def get_countries():
         print(f"LỖI: Không lấy được danh sách quốc gia - {e}")
         return []
 
-def switch_vpn():
-    """Đổi server VPN dựa trên quốc gia ngẫu nhiên."""
-    global VPN_LOCATIONS
+def switch_vpn(enable_switch=True):
+    """Đổi server VPN dựa trên quốc gia ngẫu nhiên nếu enable_switch = True."""
+    if not enable_switch:
+        print("INFO: VPN switching is disabled.")
+        return
 
     print("INFO: Switching VPN...")
+    try:
+        subprocess.run(["nordvpn", "disconnect"], check=True)
+        time.sleep(2)
+        print("INFO: Connecting to the best server...")
+        subprocess.run(["nordvpn", "connect"], check=True)
+        print("INFO: VPN switched successfully.")
+    except subprocess.CalledProcessError as e:
+        print(f"LỖI: Không thể đổi VPN - {e}")
+    except Exception as e:
+        print(f"LỖI: Có lỗi xảy ra - {e}")
 
-    subprocess.run(["nordvpn", "disconnect"], check=True)
-    time.sleep(2)
-
-    selected_location = random.choice(VPN_LOCATIONS)
-    print(f"INFO: Connecting to {selected_location}...")
-
-    subprocess.run(["nordvpn", "connect", selected_location], check=True)
-    print("INFO: VPN switched successfully.")
-
-def download_channel(channel_url, output_folder, info_csv):
+def download_channel(channel_url, output_folder, info_csv, enable_switch=False):
     """Tải video từ một kênh YouTube."""
     ydl_opts = {
         'outtmpl': f'{output_folder}/%(id)s.%(ext)s',  # Đặt tên file theo video ID
         'format': 'bestvideo+bestaudio/best',  # Tải video chất lượng cao nhất
         'merge_output_format': 'mp4',  # Định dạng hợp nhất video/audio
-        'progress_hooks': [lambda d: download_video(d, info_csv)], 
+        'progress_hooks': [lambda d: download_video(d, info_csv, enable_switch)], 
         'postprocessors': [{
             'key': 'FFmpegVideoConvertor',
             'preferedformat': 'mp4',
@@ -64,14 +67,37 @@ def download_channel(channel_url, output_folder, info_csv):
             ydl.download([channel_url])
     except Exception as e:
         print(f"ERROR: Download failed - {e}. Switching VPN and retrying...")
-        switch_vpn()
+        switch_vpn(enable_switch)
         with YoutubeDL(ydl_opts) as ydl:
             ydl.download([channel_url])
-        
-def download_video(d, info_csv):
+
+def calculate_duration(duration, duration_file):
+    """Cập nhật tổng thời gian video vào file txt."""
+    try:
+        # Đọc tổng thời gian hiện tại từ file
+        if os.path.exists(duration_file):
+            with open(duration_file, 'r') as f:
+                total_duration = int(f.read().strip() or 0)
+        else:
+            total_duration = 0
+
+        # Cộng thêm thời lượng mới
+        total_duration += duration
+
+        # Ghi tổng thời gian mới vào file
+        with open(duration_file, 'w') as f:
+            f.write(str(total_duration))
+
+        return total_duration
+    except Exception as e:
+        print(f"LỖI: Không thể cập nhật tổng thời gian - {e}")
+        return None
+    
+def download_video(d, info_csv, enable_switch=False):
     """Xử lý từng video tải xuống."""
     global last_id, download_count, video_limit
-
+    duration_file = "total_duration.txt"
+    
     if d['status'] == 'finished':
         video_id = d['info_dict'].get('id', 'N/A')
 
@@ -86,6 +112,13 @@ def download_video(d, info_csv):
             }
             save_info(video_info, info_csv)
             print(f"INFO: Video saved - {video_info}")
+            
+            # Cập nhật tổng thời gian vào file txt
+            calculate_duration(video_info['duration'], duration_file)
+
+            # Tạm dừng sau khi tải mỗi video
+            sleep_time = random.randint(5, 10)
+            time.sleep(sleep_time)
 
             # Dừng nếu đạt giới hạn video
             if video_limit is not None and download_count >= video_limit:
@@ -93,8 +126,8 @@ def download_video(d, info_csv):
                 raise SystemExit()
 
             # Đổi VPN nếu đạt ngưỡng
-            if download_count % vpn_threshold == 0:  # Không reset download_count về 0
-                switch_vpn()
+            if download_count % vpn_threshold == 0:
+                switch_vpn(enable_switch)
         else:
             print(f"INFO: Duplicate file skipped - {d['filename']}")
 
