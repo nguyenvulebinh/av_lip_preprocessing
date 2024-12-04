@@ -41,14 +41,14 @@ def download_channel(channel_url, output_folder, info_csv, enable_switch=False):
     """Tải video từ một kênh YouTube."""
     ydl_opts = {
         'outtmpl': f'{output_folder}/%(id)s.%(ext)s',  # Đặt tên file theo video ID
-        'format': 'bestvideo+bestaudio/best',  # Tải video chất lượng cao nhất
+        'format': 'bestvideo[height<=720][protocol!=http_dash_segments]+bestaudio[protocol!=http_dash_segments]/best[height<=720][protocol!=http_dash_segments]',  # Chỉ tải video <=720p và không dùng DASH
         'merge_output_format': 'mp4',  # Định dạng hợp nhất video/audio
         'progress_hooks': [lambda d: download_video(d, info_csv, enable_switch)], 
         'postprocessors': [{
             'key': 'FFmpegVideoConvertor',
             'preferedformat': 'mp4',
         }],
-        'retries': 5,  # Thử lại tối đa 3 lần nếu gặp lỗi
+        'retries': 5,  # Thử lại tối đa 5 lần nếu gặp lỗi
         'socket_timeout': 30,  # Tăng thời gian chờ kết nối
     }
 
