@@ -18,6 +18,8 @@ from tqdm import tqdm
 
 from faceDetector import S3FD
 
+import warnings
+warnings.filterwarnings("ignore")
 # ========== ========== ========== ==========
 # # PARSE ARGS
 # ========== ========== ========== ==========
@@ -287,17 +289,17 @@ os.makedirs(os.path.join(opt.tmp_dir,opt.reference))
 
 # ========== CONVERT VIDEO AND EXTRACT FRAMES ==========
 
-# print('Normalizing video %s 25Hz'%opt.videofile)
-# command = ("ffmpeg -y -i %s -qscale:v 2 -async 1 -r 25 %s -loglevel panic" % (opt.videofile,os.path.join(opt.avi_dir,opt.reference,'video.avi')))
-# output = subprocess.call(command, shell=True, stdout=None)
-
-# print('Extracting frames')
-# command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -f image2 %s -loglevel panic" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
-# output = subprocess.call(command, shell=True, stdout=None)
-
-command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -vf \"fps=25\" -f image2 %s -loglevel panic" % (opt.videofile,os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
-print("Extracting frames", command)
+print('Normalizing video %s 25Hz'%opt.videofile)
+command = ("ffmpeg -y -i %s -qscale:v 2 -async 1 -r 25 %s -loglevel panic" % (opt.videofile,os.path.join(opt.avi_dir,opt.reference,'video.avi')))
 output = subprocess.call(command, shell=True, stdout=None)
+
+print('Extracting frames')
+command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -f image2 %s -loglevel panic" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
+output = subprocess.call(command, shell=True, stdout=None)
+
+# command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -vf \"fps=25\" -f image2 %s -loglevel panic" % (opt.videofile,os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
+# print("Extracting frames", command)
+# output = subprocess.call(command, shell=True, stdout=None)
 
 print('Extracting audio')
 command = ("ffmpeg -y -i %s -ac 1 -vn -acodec pcm_s16le -ar 16000 %s -loglevel panic" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.avi_dir,opt.reference,'audio.wav'))) 
