@@ -194,28 +194,54 @@ def inference_video(opt):
 
   dets = []
 
+  # ignore 25 frames if one frame doesn't have face.
+  frame_idx = 0
+  with tqdm(total=len(flist)) as pbar:
+    while frame_idx < len(flist):
+      fname = flist[frame_idx]
+      # start_time = time.time()
+      
+      image = cv2.imread(fname)
 
-  desc = tqdm(enumerate(flist), total=len(flist))
-  for fidx, fname in desc:
+      image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+      try:
+          bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
+      except:
+          bboxes = []
 
-    start_time = time.time()
+      dets.append([])
+      for bbox in bboxes:
+        dets[-1].append({'frame':frame_idx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
+      if len(dets[-1]) > 0:
+        pbar.set_description('%d dets' % len(dets[-1]))
+        frame_idx += 1
+        pbar.update(1)
+      else:
+        pbar.set_description('No dets')
+        frame_idx += 25
+        pbar.update(25)
+
+  # desc = tqdm(enumerate(flist), total=len(flist))
+  # for fidx, fname in desc:
+
+  #   start_time = time.time()
     
-    image = cv2.imread(fname)
+  #   image = cv2.imread(fname)
 
-    image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    try:
-        bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
-    except:
-        bboxes = []
+  #   image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+  #   try:
+  #       bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
+  #   except:
+  #       bboxes = []
 
-    dets.append([])
-    for bbox in bboxes:
-      dets[-1].append({'frame':fidx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
+  #   dets.append([])
+  #   for bbox in bboxes:
+  #     dets[-1].append({'frame':fidx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
 
-    elapsed_time = time.time() - start_time
+  #   elapsed_time = time.time() - start_time
 
-    desc.set_description('%d dets %.2f Hz' % (len(dets[-1]),(1/elapsed_time)))
-    # print('%s-%05d %d dets %.2f Hz' % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),fidx,len(dets[-1]),(1/elapsed_time))) 
+  #   desc.set_description('%d dets %.2f Hz' % (len(dets[-1]),(1/elapsed_time)))
+  #   # print('%s-%05d %d dets %.2f Hz' % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),fidx,len(dets[-1]),(1/elapsed_time))) 
 
   savepath = os.path.join(opt.work_dir,opt.reference,'faces.pckl')
 
