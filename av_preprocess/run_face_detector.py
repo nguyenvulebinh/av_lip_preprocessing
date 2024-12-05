@@ -220,8 +220,8 @@ def inference_video(opt):
         pbar.set_description('No dets')
         frame_idx += 25
         pbar.update(25)
-
-  # desc = tqdm(enumerate(flist), total=len(flist))
+    
+  # desc = tqdm(enumerate(flist), total=len(flist))  
   # for fidx, fname in desc:
 
   #   start_time = time.time()
@@ -288,7 +288,7 @@ def scene_detect(opt):
 # # EXECUTE DEMO
 # ========== ========== ========== ==========
 
-# ========== DELETE EXISTING DIRECTORIES ==========
+# # ========== DELETE EXISTING DIRECTORIES ==========
 
 if os.path.exists(os.path.join(opt.work_dir,opt.reference)):
   rmtree(os.path.join(opt.work_dir,opt.reference))
@@ -305,7 +305,7 @@ if os.path.exists(os.path.join(opt.frames_dir,opt.reference)):
 if os.path.exists(os.path.join(opt.tmp_dir,opt.reference)):
   rmtree(os.path.join(opt.tmp_dir,opt.reference))
 
-# ========== MAKE NEW DIRECTORIES ==========
+# # ========== MAKE NEW DIRECTORIES ==========
 
 os.makedirs(os.path.join(opt.work_dir,opt.reference))
 os.makedirs(os.path.join(opt.crop_dir,opt.reference))
@@ -313,23 +313,33 @@ os.makedirs(os.path.join(opt.avi_dir,opt.reference))
 os.makedirs(os.path.join(opt.frames_dir,opt.reference))
 os.makedirs(os.path.join(opt.tmp_dir,opt.reference))
 
-# ========== CONVERT VIDEO AND EXTRACT FRAMES ==========
+# # ========== CONVERT VIDEO AND EXTRACT FRAMES ==========
 
 print('Normalizing video %s 25Hz'%opt.videofile)
-command = ("ffmpeg -y -i %s -qscale:v 2 -async 1 -r 25 %s -loglevel panic" % (opt.videofile,os.path.join(opt.avi_dir,opt.reference,'video.avi')))
+command = ("ffmpeg -y -i %s -qscale:v 2 -async 1 -r 25 %s" % (opt.videofile,os.path.join(opt.avi_dir,opt.reference,'video.avi')))
 output = subprocess.call(command, shell=True, stdout=None)
 
 print('Extracting frames')
-command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -f image2 %s -loglevel panic" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
+command = ("ffmpeg -y -i %s -qscale:v 2 -threads 10 -f image2 %s" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
 output = subprocess.call(command, shell=True, stdout=None)
-
-# command = ("ffmpeg -y -i %s -qscale:v 2 -threads 1 -vf \"fps=25\" -f image2 %s -loglevel panic" % (opt.videofile,os.path.join(opt.frames_dir,opt.reference,'%06d.jpg'))) 
-# print("Extracting frames", command)
-# output = subprocess.call(command, shell=True, stdout=None)
 
 print('Extracting audio')
-command = ("ffmpeg -y -i %s -ac 1 -vn -acodec pcm_s16le -ar 16000 %s -loglevel panic" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.avi_dir,opt.reference,'audio.wav'))) 
+command = ("ffmpeg -y -i %s -ac 1 -vn -acodec pcm_s16le -ar 16000 %s" % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),os.path.join(opt.avi_dir,opt.reference,'audio.wav'))) 
 output = subprocess.call(command, shell=True, stdout=None)
+
+## print('Normalize and extract frames, audio from %s'%opt.videofile)
+## output_video = os.path.join(opt.avi_dir,opt.reference,'video.avi')
+## output_frames = os.path.join(opt.frames_dir,opt.reference,'%06d.jpg')
+## output_audio = os.path.join(opt.avi_dir,opt.reference,'audio.wav')
+## command = (
+##     f"ffmpeg -y -i {opt.videofile} -qscale:v 2 -async 1 -r 25 "
+##     f"-map 0:v -map 0:a "
+##     f"-c:v libx264 {output_video} "
+##     f"-f image2 {output_frames} "
+##     f"-vn -acodec pcm_s16le -ar 16000 {output_audio}"
+##     # f"-vn -acodec pcm_s16le -ar 16000 {output_audio} -loglevel panic"
+## )
+## output = subprocess.call(command, shell=True, stdout=None)
 
 # ========== FACE DETECTION ==========
 
