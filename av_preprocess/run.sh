@@ -25,3 +25,7 @@ python run_talking_detector.py  --videofile $videofile \
 python run_syncnet.py   --videofile $videofile \
                         --reference $reference \
                         --data_dir $data_dir
+
+# Run the filter video
+python run_filter_videos.py  --reference $reference \
+                            --data_dir $data_dir
