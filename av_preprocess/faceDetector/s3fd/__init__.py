@@ -66,3 +66,48 @@ class S3FD():
             bboxes = bboxes[keep]
 
         return bboxes
+
+    
+    def detect_faces_batch(self, images, conf_th=0.8, scales=[1]):
+        
+        w, h = images[0].shape[1], images[0].shape[0]
+        with torch.no_grad():
+            for s in scales:
+                scaled_img_batch = []
+                for image in images:
+                    scaled_img = cv2.resize(image, dsize=(0, 0), fx=s, fy=s, interpolation=cv2.INTER_LINEAR)
+                    scaled_img = np.swapaxes(scaled_img, 1, 2)
+                    scaled_img = np.swapaxes(scaled_img, 1, 0)
+                    scaled_img = scaled_img[[2, 1, 0], :, :]
+                    scaled_img = scaled_img.astype('float32')
+                    scaled_img -= img_mean
+                    scaled_img = scaled_img[[2, 1, 0], :, :]
+                    scaled_img_batch.append(scaled_img)
+                    
+                x = torch.from_numpy(np.stack(scaled_img_batch, axis=0)).to(self.device)
+
+                y = self.net(x)
+
+                detections = y.data
+                
+                scale = torch.Tensor([w, h, w, h])
+
+                list_bboxes = []
+                for batch_idx in range(detections.size(0)):
+                    bboxes = np.empty(shape=(0, 5))
+                    for i in range(detections.size(1)):
+                        j = 0
+                        while detections[batch_idx, i, j, 0] > conf_th:
+                            score = detections[batch_idx, i, j, 0]
+                            pt = (detections[batch_idx, i, j, 1:] * scale).cpu().numpy()
+                            bbox = (pt[0], pt[1], pt[2], pt[3], score)
+                            bboxes = np.vstack((bboxes, bbox))
+                            j += 1
+
+                    if len(bboxes) > 0:
+                        keep = nms_(bboxes, 0.1)
+                        bboxes = bboxes[keep]
+                        list_bboxes.append(bboxes)
+                    else:
+                        list_bboxes.append([])
+        return list_bboxes

@@ -15,6 +15,7 @@ from scipy.interpolate import interp1d
 from scipy.io import wavfile
 from scipy import signal
 from tqdm import tqdm
+from tqdm.contrib.concurrent import process_map
 
 from faceDetector import S3FD
 
@@ -30,6 +31,7 @@ parser.add_argument('--videofile',      type=str, default='',   help='Input vide
 parser.add_argument('--reference',      type=str, default='',   help='Video reference')
 parser.add_argument('--facedet_scale',  type=float, default=0.25, help='Scale factor for face detection')
 parser.add_argument('--crop_scale',     type=float, default=0.40, help='Scale bounding box')
+parser.add_argument('--face_detection_batch_size', type=int, default=16, help='Batch size for face detection')
 parser.add_argument('--min_track',      type=int, default=25,  help='Minimum facetrack duration')
 parser.add_argument('--frame_rate',     type=int, default=25,   help='Frame rate')
 parser.add_argument('--num_failed_det', type=int, default=10,   help='Number of missed detections allowed before tracking is stopped')
@@ -111,13 +113,23 @@ def track_shot(opt,scenefaces):
 # # VIDEO CROP AND SAVE
 # ========== ========== ========== ==========
         
-def crop_video(opt,track,cropfile):
+def handling_frames(sample):
+    frame_path, my, mx, bsi, bs, cs, crop_size = sample
+    image = cv2.imread(frame_path)
+    frame = np.pad(image,((bsi,bsi),(bsi,bsi),(0,0)), 'constant', constant_values=(110,110))
+    face = frame[int(my-bs):int(my+bs*(1+2*cs)),int(mx-bs*(1+cs)):int(mx+bs*(1+cs))]
+    face = cv2.resize(face,(crop_size,crop_size))
+    return face
+
+
+
+def crop_video(opt,track,cropfile, crop_size=224):
 
   flist = glob.glob(os.path.join(opt.frames_dir,opt.reference,'*.jpg'))
   flist.sort()
 
   fourcc = cv2.VideoWriter_fourcc(*'XVID')
-  vOut = cv2.VideoWriter(cropfile+'t.avi', fourcc, opt.frame_rate, (224,224))
+  vOut = cv2.VideoWriter(cropfile+'t.avi', fourcc, opt.frame_rate, (crop_size,crop_size))
 
   dets = {'x':[], 'y':[], 's':[]}
 
@@ -132,6 +144,8 @@ def crop_video(opt,track,cropfile):
   dets['x'] = signal.medfilt(dets['x'],kernel_size=13)
   dets['y'] = signal.medfilt(dets['y'],kernel_size=13)
 
+  handling_frames_params = []
+
   for fidx, frame in enumerate(track['frame']):
 
     cs  = opt.crop_scale
@@ -144,10 +158,26 @@ def crop_video(opt,track,cropfile):
     frame = np.pad(image,((bsi,bsi),(bsi,bsi),(0,0)), 'constant', constant_values=(110,110))
     my  = dets['y'][fidx]+bsi  # BBox center Y
     mx  = dets['x'][fidx]+bsi  # BBox center X
-
-    face = frame[int(my-bs):int(my+bs*(1+2*cs)),int(mx-bs*(1+cs)):int(mx+bs*(1+cs))]
     
-    vOut.write(cv2.resize(face,(224,224)))
+    # list all parameters for handling_frames
+    frame_path = flist[frame]
+    #frame_path, my, mx, bsi, bs, cs
+    handling_frames_params.append((frame_path, my, mx, bsi, bs, cs, crop_size))
+    
+  
+  # faces_croped = []
+  # for sample in tqdm(handling_frames_params, total=len(handling_frames_params), desc='cropping faces'):
+  #   face = handling_frames(sample)
+  #   faces_croped.append(face)
+  
+  faces_croped = process_map(handling_frames, handling_frames_params, max_workers=30, desc='cropping faces', chunksize=1)
+  
+    # image = cv2.imread(flist[frame])    
+    # frame = np.pad(image,((bsi,bsi),(bsi,bsi),(0,0)), 'constant', constant_values=(110,110))
+    # face = frame[int(my-bs):int(my+bs*(1+2*cs)),int(mx-bs*(1+cs)):int(mx+bs*(1+cs))]
+    # face = cv2.resize(face,(224,224))
+  for face in faces_croped:
+    vOut.write(face)
 
 #   audiotmp    = os.path.join(opt.crop_dir,opt.reference,'audio.wav')
   audiostart  = (track['frame'][0])/opt.frame_rate
@@ -196,52 +226,57 @@ def inference_video(opt):
 
   # ignore 25 frames if one frame doesn't have face.
   frame_idx = 0
+  batch_size = opt.face_detection_batch_size
   with tqdm(total=len(flist)) as pbar:
     while frame_idx < len(flist):
-      fname = flist[frame_idx]
-      # start_time = time.time()
-      
-      image = cv2.imread(fname)
+      batch_images = []
+      while frame_idx < len(flist):
+        if len(batch_images) < batch_size:
+          fname = flist[frame_idx]
+          image = cv2.imread(fname)
+          image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+          batch_images.append(image_np)
+          frame_idx += 1
+          if frame_idx != len(flist):
+            continue
+        
+        try:
+          list_bboxes = DET.detect_faces_batch(batch_images, conf_th=0.9, scales=[opt.facedet_scale])
+        except:
+          list_bboxes = [[] for _ in batch_images]
 
-      image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-      try:
-          bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
-      except:
-          bboxes = []
-
-      dets.append([])
-      for bbox in bboxes:
-        dets[-1].append({'frame':frame_idx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
-      if len(dets[-1]) > 0:
+        for bboxes in list_bboxes:
+          dets.append([])
+          for bbox in bboxes:
+            dets[-1].append({'frame':len(dets) - 1, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
         pbar.set_description('%d dets' % len(dets[-1]))
-        frame_idx += 1
-        pbar.update(1)
-      else:
-        pbar.set_description('No dets')
-        frame_idx += 25
-        pbar.update(25)
-    
-  # desc = tqdm(enumerate(flist), total=len(flist))  
-  # for fidx, fname in desc:
+        pbar.update(len(batch_images))
+        batch_images = []
+      
+      
+      # fname = flist[frame_idx]
+      # image = cv2.imread(fname)
 
-  #   start_time = time.time()
-    
-  #   image = cv2.imread(fname)
+      # image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+      # try:
+      #     bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
+      # except:
+      #     bboxes = []
 
-  #   image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-  #   try:
-  #       bboxes = DET.detect_faces(image_np, conf_th=0.9, scales=[opt.facedet_scale])
-  #   except:
-  #       bboxes = []
-
-  #   dets.append([])
-  #   for bbox in bboxes:
-  #     dets[-1].append({'frame':fidx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
-
-  #   elapsed_time = time.time() - start_time
-
-  #   desc.set_description('%d dets %.2f Hz' % (len(dets[-1]),(1/elapsed_time)))
-  #   # print('%s-%05d %d dets %.2f Hz' % (os.path.join(opt.avi_dir,opt.reference,'video.avi'),fidx,len(dets[-1]),(1/elapsed_time))) 
+      # dets.append([])
+      # for bbox in bboxes:
+      #   dets[-1].append({'frame':frame_idx, 'bbox':(bbox[:-1]).tolist(), 'conf':bbox[-1]})
+      # if len(dets[-1]) > 0:
+      #   pbar.set_description('%d dets' % len(dets[-1]))
+      #   frame_idx += 1
+      #   pbar.update(1)
+      # else:
+      #   pbar.set_description('No dets')
+      #   frame_idx += 25
+      #   pbar.update(25)
+        
+        
+        
 
   savepath = os.path.join(opt.work_dir,opt.reference,'faces.pckl')
 
