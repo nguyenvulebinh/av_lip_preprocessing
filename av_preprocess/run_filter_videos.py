@@ -1,5 +1,6 @@
 import pickle
 import os
+import re
 from tqdm import tqdm
 from shutil import copy2, rmtree
 import argparse
@@ -32,13 +33,29 @@ def load_scores(file_path):
 # ==================== FILTER AND COPY ====================
 
 def filter_and_copy_videos(dists, source_dir, target_dir):
-    """Filter videos based on conf > 3 and |offset| < 10, and copy to target directory."""
-    for idx, result in tqdm(enumerate(dists), desc="Filtering videos", total=len(dists)):
+    """
+    Filter videos based on conf > 3 and |offset| < 10, and copy to target directory.
+    """
+    # Lấy danh sách tệp trong thư mục nguồn và sắp xếp theo số trong tên file
+    def extract_index(filename):
+        match = re.match(r"(\d{5})_000000\.avi", filename)
+        return int(match.group(1)) if match else float('inf')  # Đưa file không khớp ra cuối danh sách
+
+    source_files = sorted(os.listdir(source_dir), key=extract_index)
+
+    if not os.path.exists(target_dir):
+        os.makedirs(target_dir)  # Tạo thư mục đích nếu chưa tồn tại
+
+    for idx, (result, video_filename) in tqdm(
+        enumerate(zip(dists, source_files)),
+        desc="Filtering videos",
+        total=len(dists)
+    ):
         offset = result.get('offset')
         conf = result.get('conf')
 
+        # Kiểm tra điều kiện lọc
         if offset is not None and conf is not None and abs(offset) < 10 and conf > 3:
-            video_filename = f"{idx:05d}_000000.avi"  # Replace with actual mapping logic if filenames differ
             source_path = os.path.join(source_dir, video_filename)
             target_path = os.path.join(target_dir, video_filename)
 
