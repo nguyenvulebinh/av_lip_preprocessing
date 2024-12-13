@@ -147,15 +147,9 @@ def crop_video(opt,track,cropfile, crop_size=224):
   handling_frames_params = []
 
   for fidx, frame in enumerate(track['frame']):
-
     cs  = opt.crop_scale
-
     bs  = dets['s'][fidx]   # Detection box size
     bsi = int(bs*(1+2*cs))  # Pad videos by this amount 
-
-    image = cv2.imread(flist[frame])
-    
-    frame = np.pad(image,((bsi,bsi),(bsi,bsi),(0,0)), 'constant', constant_values=(110,110))
     my  = dets['y'][fidx]+bsi  # BBox center Y
     mx  = dets['x'][fidx]+bsi  # BBox center X
     
@@ -224,7 +218,6 @@ def inference_video(opt):
 
   dets = []
 
-  # ignore 25 frames if one frame doesn't have face.
   frame_idx = 0
   batch_size = opt.face_detection_batch_size
   with tqdm(total=len(flist)) as pbar:
