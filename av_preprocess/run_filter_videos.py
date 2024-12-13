@@ -39,12 +39,12 @@ def filter_and_copy_videos(dists, source_dir, target_dir):
     # Lấy danh sách tệp trong thư mục nguồn và sắp xếp theo số trong tên file
     def extract_index(filename):
         match = re.match(r"(\d{5})_000000\.avi", filename)
-        return int(match.group(1)) if match else float('inf')  # Đưa file không khớp ra cuối danh sách
+        return int(match.group(1)) if match else float('inf')
 
     source_files = sorted(os.listdir(source_dir), key=extract_index)
 
     if not os.path.exists(target_dir):
-        os.makedirs(target_dir)  # Tạo thư mục đích nếu chưa tồn tại
+        os.makedirs(target_dir)
 
     for idx, (result, video_filename) in tqdm(
         enumerate(zip(dists, source_files)),
